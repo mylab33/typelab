@@ -37,3 +37,16 @@ $('generate').onclick=async()=>{if(busy)return;const key=$('key').value.trim(),p
 let install;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();install=e;$('install').hidden=false;});$('install').onclick=async()=>{if(install){await install.prompt();install=null;$('install').hidden=true;}};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(console.warn);
 selectEffect();window.typeLog('2D initialized: '+$('status').textContent);requestAnimationFrame(frame);
+
+let step=0;const history=[];
+function showStep(n){step=Math.max(0,Math.min(4,n));document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=+p.dataset.panel!==step);document.querySelectorAll('[data-step]').forEach(b=>{if(+b.dataset.step===step)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');});$('prev-step').disabled=step===0;$('next-step').hidden=step===4;$('next-step').textContent=step===2?'Refine manually':'Next';}
+document.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>showStep(+b.dataset.step));$('prev-step').onclick=()=>showStep(step-1);$('next-step').onclick=()=>showStep(step+1);
+function modeHelp(){ $('mode-help').textContent=$('mode').value==='sdf'?'Create volumetric typography and export a GLB for Voxen.':'Create animated typography with GPU shader effects.';}
+$('mode').addEventListener('change',modeHelp);modeHelp();showStep(0);
+const snapshot=()=>({values:Object.fromEntries(ids.map(id=>[id,$(id).value])),code:$('code').value});
+const generateOriginal=$('generate').onclick;
+$('generate').onclick=async()=>{if(busy)return;const before=snapshot();await generateOriginal();const after=snapshot();if(JSON.stringify(before)!==JSON.stringify(after)){history.push(before);$('undo-generation').disabled=false;showStep(3);}};
+$('refine').onclick=async()=>{if(busy)return;$('prompt').value=$('refine-prompt').value;await $('generate').onclick();};
+$('undo-generation').onclick=()=>{const prev=history.pop();if(!prev)return;for(const id of ids)$(id).value=prev.values[id];$('code').value=prev.code;compile(prev.code);syncMode();modeHelp();$('undo-generation').disabled=!history.length;};
+$('export-png').onclick=()=>$('png').click();
+$('export-project').onclick=()=>{const blob=new Blob([JSON.stringify({format:'typelab-composition/1',...snapshot()},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='typelab-composition.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};

@@ -50,3 +50,5 @@ $('refine').onclick=async()=>{if(busy)return;$('prompt').value=$('refine-prompt'
 $('undo-generation').onclick=()=>{const prev=history.pop();if(!prev)return;for(const id of ids)$(id).value=prev.values[id];$('code').value=prev.code;compile(prev.code);syncMode();modeHelp();$('undo-generation').disabled=!history.length;};
 
 $('export-project').onclick=()=>{const blob=new Blob([JSON.stringify({format:'typelab-composition/1',...snapshot()},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='typelab-composition.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};
+
+const keyDialog=$('key-dialog');function openKey(){if(!keyDialog.open)keyDialog.showModal();}$('ai-settings').onclick=openKey;$('key-form').onsubmit=e=>{e.preventDefault();if($('key').value.trim())keyDialog.close();};$('key-skip').onclick=()=>keyDialog.close();const generateWithKey=$('generate').onclick;$('generate').onclick=async()=>{if(!$('key').value.trim()){openKey();return;}await generateWithKey();};if(!$('key').value.trim())openKey();

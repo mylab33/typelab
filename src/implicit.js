@@ -1,5 +1,5 @@
 // Shared sampled signed distance field for GPU preview and CPU export.
-export function fieldFromCanvas(canvas,depth,rounding){
+export function fieldFromCanvas(canvas,depth,rounding,shape={}){
  const w=160,h=Math.max(16,Math.round(w*canvas.height/canvas.width)), c=document.createElement('canvas');c.width=w;c.height=h;
  const ctx=c.getContext('2d');ctx.drawImage(canvas,0,0,w,h);const pixels=ctx.getImageData(0,0,w,h).data;
  const mask=Array.from({length:w*h},(_,i)=>pixels[i*4+3]>127);
@@ -9,11 +9,11 @@ export function fieldFromCanvas(canvas,depth,rounding){
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;data[(h-1-y)*w+x]=(inside[i]-outside[i])/w;}
  const aspect=h/w;
  function sample(x,y){const u=x*w+w/2-.5,v=y*w+h/2-.5;if(u<0||v<0||u>=w-1||v>=h-1)return Math.max(.001,Math.abs(x)-.49,Math.abs(y)-aspect/2+.01);const i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j,k=j*w+i;return (data[k]*(1-a)+data[k+1]*a)*(1-b)+(data[k+w]*(1-a)+data[k+w+1]*a)*b;}
- function sdf(x,y,z){const a=sample(x,y)+rounding,b=Math.abs(z)-depth/2+rounding;return Math.hypot(Math.max(a,0),Math.max(b,0))+Math.min(Math.max(a,b),0)-rounding;}
+ function sdf(x,y,z){const a0=(shape.twist||0)*z/depth, c=Math.cos(a0),s=Math.sin(a0),k=Math.max(.55,1+(shape.taper||0)*z/depth);const xx=(c*x-s*y)/k,yy=(s*x+c*y)/k;const a=sample(xx,yy)*k+rounding,b=Math.abs(z-(shape.wave||0)*Math.sin(x*20))-depth/2+rounding;return Math.hypot(Math.max(a,0),Math.max(b,0))+Math.min(Math.max(a,b),0)-rounding;}
  return {w,h,data,aspect,depth,rounding,sdf};
 }
 export function meshField(f){
- const nx=144,ny=Math.ceil(nx*f.aspect),nz=Math.max(12,Math.ceil(nx*f.depth)+6),lo=[-.52,-f.aspect/2-.02,-f.depth/2-.02],hi=[.52,f.aspect/2+.02,f.depth/2+.02],step=hi.map((v,i)=>(v-lo[i])/[nx,ny,nz][i]);
+ const nx=144,ny=Math.ceil(nx*f.aspect),nz=Math.max(12,Math.ceil(nx*(f.depth+.24))+6),lo=[-.85,-f.aspect/2-.4,-f.depth/2-.12],hi=[.85,f.aspect/2+.4,f.depth/2+.12],step=hi.map((v,i)=>(v-lo[i])/[nx,ny,nz][i]);
  const pos=[],norm=[],corners=[[0,0,0],[1,0,0],[1,1,0],[0,1,0],[0,0,1],[1,0,1],[1,1,1],[0,1,1]],tet=[[0,5,1,6],[0,1,2,6],[0,2,3,6],[0,3,7,6],[0,7,4,6],[0,4,5,6]];
  const normal=p=>{const e=.001,g=p.map((_,i)=>{const a=p.slice(),b=p.slice();a[i]+=e;b[i]-=e;return f.sdf(...a)-f.sdf(...b);});const l=Math.hypot(...g)||1;return g.map(v=>v/l);};
  function tri(a,b,c){const n=normal(a),u=b.map((v,i)=>v-a[i]),v=c.map((v,i)=>v-a[i]);if((u[1]*v[2]-u[2]*v[1])*n[0]+(u[2]*v[0]-u[0]*v[2])*n[1]+(u[0]*v[1]-u[1]*v[0])*n[2]<0)[b,c]=[c,b];for(const p of [a,b,c]){pos.push(...p);norm.push(...normal(p));}}
